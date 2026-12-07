@@ -8,6 +8,17 @@ The PowerHQ API uses several enum types to represent discrete, well-defined sets
 
 ---
 
+## BusinessPlanTermSet
+
+Used on the `termSet` argument of `businessPlans`. Chooses which contract lengths come back.
+
+| Value | Description |
+|-------|-------------|
+| `STANDARD` | Default. Plans at common term lengths from 3 to 60 months, including terms under 12 months. |
+| `ALL` | Every term length a provider offers, such as each month from 1 to 60. |
+
+---
+
 ## RateType
 
 Used on `ResidentialPlan.rateType`. Describes the pricing structure of a residential electricity plan.

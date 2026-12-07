@@ -64,6 +64,7 @@
               "queries/residential-plans",
               "queries/residential-enrollment-url",
               "queries/business-plans",
+              "queries/business-plan-details",
               "queries/business-enrollment-url",
               "queries/utilities",
               "queries/next-start-date",
