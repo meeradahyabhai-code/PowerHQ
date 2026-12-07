@@ -1,44 +1,59 @@
 ---
 title: "businessPlans: Fetch Commercial Electricity Plans by ZIP"
 sidebarTitle: "businessPlans"
-description: "Query commercial electricity plans for a U.S. business location by ZIP code, with usage-based pricing, monthly fees, and partner-stamped enrollment URLs."
+description: "Query commercial electricity plans for a U.S. business location by ZIP code, with an all-in estimated monthly bill, listing badges, and partner-stamped enrollment URLs."
 ---
 
-The `businessPlans` query returns available retail electricity plans for a U.S. commercial service location identified by ZIP code. Provide your customer's annual usage to receive accurate usage-based pricing, indicate whether the request is for new service or a switch, and optionally pass a desired start date. Each plan in the response includes the provider, contract term, per-kWh price, monthly fee, renewable percentage, and ready-to-use enrollment URLs stamped with your partner code. Query once per utility, and handle the ZIP code to utility mapping within your system.
+The `businessPlans` query returns available retail electricity plans for a U.S. commercial service location identified by ZIP code. Provide your customer's annual usage to receive accurate usage-based pricing, indicate whether the request is for new service or a switch, and optionally pass a desired start date. Each plan in the response includes the provider, contract term, the supply rate, the monthly fee, an all-in estimated monthly bill in `rates`, listing badges in `tags`, and ready-to-use enrollment URLs stamped with your partner code. Query once per utility, and handle the ZIP code to utility mapping within your system.
+
+<Warning>
+  **Showing a business bill?** Use `rates[0].avgMonthlyBillUsd`. The top-level `price` is the supply rate only. It leaves out delivery, which is roughly half of a Texas business bill, so `price` × usage understates what the customer pays. `avgMonthlyBillUsd` already includes the provider's fees, so do not add `monthlyFee` to it.
+</Warning>
 
 ## Parameters
 
 <ParamField query="zipCode" type="String" required>
-  ZIP code for the business service location. This is the only required parameter — the query will not execute without it.
+  ZIP code for the business service location. This is the only required parameter. The query will not execute without it.
 </ParamField>
 
 <ParamField query="annualUsageInkWh" type="Float">
-  Annual electricity usage in kWh for the business. Supplying this value ensures that the returned `price` reflects the provider's rate at the customer's actual usage level. Omit only when usage is unknown.
+  Annual electricity usage in kWh for the business. Supplying this value prices every plan at the customer's actual usage level, in both `price` and `rates`. Omitted, `0` or negative, it prices at 30,000 kWh a year with no warning, so pass the customer's real figure when you have it. Usage above what any plan serves returns an empty list.
 </ParamField>
 
 <ParamField query="isMoveIn" type="Boolean">
-  Set to `true` when the customer is establishing new service at a location (move-in). Defaults to `false`, which represents a switch from an existing retail electricity provider. Passing the correct value ensures the returned enrollment URLs route the customer through the right onboarding flow.
+  Set to `true` when the customer is establishing new service at a location (move-in). Defaults to `false`, which represents a switch from an existing retail electricity provider. Passing the correct value ensures the returned enrollment URLs route the customer through the right onboarding flow. It also changes which plans come back: in Dallas (ZIP `75201`) at 30,000 kWh a year, a switch returns 47 plans and a move-in returns 22.
 </ParamField>
 
 <ParamField query="startDate" type="Date">
-  Requested service start date in `YYYY-MM-DD` format. The date must be on or after the minimum allowable start date for the service territory — passing an earlier date returns a validation error.
+  Requested service start date in `YYYY-MM-DD` format. The date must be on or after the minimum allowable start date for the service territory. Passing an earlier date returns a validation error. Omitted, it defaults to the earliest available start date, the same date [`nextStartDate`](/queries/next-start-date) returns.
 
   <Note>
     Use the [`nextStartDate`](/queries/next-start-date) query to retrieve the minimum allowable start date for a given ZIP code before calling `businessPlans` with a specific `startDate`.
   </Note>
 </ParamField>
 
+<ParamField query="utilityId" type="ID">
+  Utility to price against, for a ZIP code served by more than one utility. Get the id from the [`utilities`](/queries/utilities) query.
+</ParamField>
+
+<ParamField query="termSet" type="BusinessPlanTermSet" default="STANDARD">
+  Which contract lengths to return. `STANDARD` returns plans at common term lengths from 3 to 60 months. `ALL` adds every term length a provider offers, such as each month from 1 to 60. See [Contract lengths](#contract-lengths).
+</ParamField>
+
 ## Example
 
 ```graphql
 {
-  businessPlans(zipCode: "75070", annualUsageInkWh: 23000, isMoveIn: true) {
+  businessPlans(zipCode: "75201", annualUsageInkWh: 30000, isMoveIn: false) {
     id
     term
     price
     monthlyFee
     supplier { name }
+    rates { usageKwh advertisedPriceUsdPerKwh allInRateUsdPerKwh avgMonthlyBillUsd }
+    tags { key label reasons }
     enrollmentUrl
+    headlessEnrollmentUrl
     agreementUrl
   }
 }
@@ -49,18 +64,101 @@ The `businessPlans` query returns available retail electricity plans for a U.S. 
   "data": {
     "businessPlans": [
       {
-        "id": "58b2e47e-91d7-4b72-9b5d-9bc9136613d8",
-        "term": 3,
-        "price": 0.0705,
-        "monthlyFee": 4.95,
-        "supplier": { "name": "NRG Energy, Inc." },
-        "enrollmentUrl": "https://www.cert.powerhq.co/app.html?utm_source=YOUR_PARTNER_CODE&utm_medium=referral&utm_campaign=partners#/redirect?ftype=BUSINESS_PARTNER&plan_id=58b2e47e-91d7-4b72-9b5d-9bc9136613d8&zip_code=75070&start_date=2026-07-23&annual_usage=23000.0&is_move_in=true&ref=YOUR_PARTNER_CODE",
-        "agreementUrl": "https://www.cert.powerhq.co/api/document/sample/template/v3/AgreementPreview.pdf?key=TX/NRG/ONCOR&type=supplier_contract"
+        "id": "238e69e1-8f8c-4384-8099-ffe756d14757",
+        "term": 12,
+        "price": 0.0564,
+        "monthlyFee": 0.0,
+        "supplier": { "name": "TXU Energy" },
+        "rates": [
+          {
+            "usageKwh": 2500,
+            "advertisedPriceUsdPerKwh": 0.0564,
+            "allInRateUsdPerKwh": 0.11034,
+            "avgMonthlyBillUsd": 275.86
+          }
+        ],
+        "tags": [
+          { "key": "SWEET_SPOT_LONG_TERM", "label": null, "reasons": null },
+          {
+            "key": "OUR_RECOMMENDATION",
+            "label": "Best Plan Overall",
+            "reasons": [
+              "Lowest Rate For Plans With Shorter Terms (12 - 23 Months)",
+              "Lowest 12 Month Rate",
+              "Lowest Estimated Monthly Cost For Plans With Shorter Terms (12 - 23 Months)",
+              "Highly Rated Supplier - TXU Energy"
+            ]
+          }
+        ],
+        "enrollmentUrl": "https://www.powerhq.co/app.html?utm_source=YOUR_PARTNER_CODE&utm_medium=referral&utm_campaign=partners#/redirect?ftype=BUSINESS_PARTNER&plan_id=238e69e1-8f8c-4384-8099-ffe756d14757&zip_code=75201&start_date=2026-12-08&ref=YOUR_PARTNER_CODE&is_move_in=false&annual_usage=30000.0",
+        "headlessEnrollmentUrl": "https://www.powerhq.co/partner-app.html?utm_source=YOUR_PARTNER_CODE&utm_medium=referral&utm_campaign=partners#/redirect?ftype=BUSINESS_PARTNER&plan_id=238e69e1-8f8c-4384-8099-ffe756d14757&zip_code=75201&start_date=2026-12-08&ref=YOUR_PARTNER_CODE&is_move_in=false&annual_usage=30000.0",
+        "agreementUrl": "https://www.powerhq.co/api/document/sample/template/v3/AgreementPreview.pdf?key=TX/TXU/ONCOR&type=supplier_contract"
       }
     ]
   }
 }
 ```
+
+The all-in rate on this plan is nearly double the advertised rate. The gap is delivery.
+
+## Pricing
+
+The `rates` array carries the all-in price. Business plans return exactly **one** `rates` row, priced at the usage you requested.
+
+| Field | Business meaning |
+| --- | --- |
+| `usageKwh` | The `annualUsageInkWh` you requested ÷ 12. A monthly figure. |
+| `advertisedPriceUsdPerKwh` | The supply (energy) rate only. Identical to the top-level `price`. |
+| `avgMonthlyBillUsd` | **The all-in estimated monthly bill**: energy × usage, plus the provider's fees, plus estimated delivery. This is the figure shown on a PowerHQ plan card. |
+| `allInRateUsdPerKwh` | `avgMonthlyBillUsd` ÷ `usageKwh`. Business rates are not seasonalized. |
+
+Use `avgMonthlyBillUsd` to display a bill, and `allInRateUsdPerKwh` to display a per-kWh figure.
+
+**Delivery.** In Texas, delivery is the utility's published TDU rates for the location. Outside Texas, it is a standard estimate of 4.5¢/kWh. Residential plans handle this differently: outside Texas, the residential all-in rate and bill leave delivery out. See [Pricing](/concepts/pricing).
+
+**Fees.** `avgMonthlyBillUsd` and `allInRateUsdPerKwh` already include the provider's fees, so do not add `monthlyFee` on top. A fee that applies only at low usage comes back in `belowUsageFeeUsd`, with its trigger in `belowUsageThresholdKwh`, and counts in the bill only when the requested usage triggers it. For example, Chariot Energy returns `belowUsageFeeUsd: 7.95` and `belowUsageThresholdKwh: 500`. At 3,000 kWh a year (250 kWh a month) the $7.95 is in `avgMonthlyBillUsd`. At 30,000 kWh a year it is not.
+
+**No EFL.** Business plans have no Electricity Facts Label, so `advertisedPriceUsdPerKwh` is the provider's supply rate at the requested usage, with no EFL behind it.
+
+## Listing badges
+
+Each tag is a [`PlanTag`](/reference/types#plantag): `{ key, value, label, reasons }`. Read the `key`.
+
+| `key` | Meaning |
+| --- | --- |
+| `PREAPPROVED` | The plan is pre-approved for credit. No credit check is needed to enroll. |
+| `BILL_COPY_REQUIRED` | The customer must submit a recent copy of their energy bill from their current provider to enroll. |
+| `RENEWABLE_100` | 100% renewable. The only reliable renewable signal for business plans. No business plan carries it today. |
+| `SWEET_SPOT_SHORT_TERM` | This provider's cheapest term under 12 months. Only some providers carry it. |
+| `SWEET_SPOT_LONG_TERM` | This provider's cheapest term at 12 months or longer. Only some providers carry it. |
+| `OUR_RECOMMENDATION` | A plan PowerHQ recommends, with a `label` and `reasons`. |
+
+**Only `OUR_RECOMMENDATION` populates `label` and `reasons`.** On every other business tag both are `null`, and `value` is `null` on all business tags. Null-check before rendering.
+
+**`OUR_RECOMMENDATION` can appear on more than one plan in a response.** Each one carries its own `label`, such as `Best Plan Overall` and `Best Plan with Longer Term`. Show the `label` with the badge so the customer can tell them apart.
+
+```json
+{
+  "key": "OUR_RECOMMENDATION",
+  "label": "Best Plan Overall",
+  "reasons": [
+    "Lowest Rate For Plans With Shorter Terms (12 - 23 Months)",
+    "Lowest 12 Month Rate",
+    "Lowest Estimated Monthly Cost For Plans With Shorter Terms (12 - 23 Months)",
+    "Highly Rated Supplier - TXU Energy"
+  ]
+}
+```
+
+**Some tags depend on the search.** `SWEET_SPOT_SHORT_TERM`, `SWEET_SPOT_LONG_TERM` and `OUR_RECOMMENDATION` are computed for each request, from the plans available for that search and their prices at that usage. They change when usage, start date or move-in changes, so read them from each response and do not cache them against a plan `id`. `PREAPPROVED`, `BILL_COPY_REQUIRED` and `RENEWABLE_100` belong to the plan itself.
+
+**`BILL_COPY_REQUIRED` changes the enrollment path.** Show it before the customer starts checkout.
+
+## Contract lengths
+
+By default, `businessPlans` returns plans at common term lengths from 3 to 60 months, and that includes terms under 12 months. On 7 December 2026, in Dallas (ZIP `75201`) at 30,000 kWh a year, the default returns 47 plans, and 8 of them are under 12 months. `termSet: ALL` returns 94 plans, including every month-by-month term length one provider offers.
+
+The PowerHQ shop shows terms of 12 months or longer unless the shopper asks for shorter ones. To match it, filter out plans where `term` is under 12, and offer the shorter terms as an option.
 
 ## Response fields
 
@@ -73,15 +171,31 @@ The `businessPlans` query returns available retail electricity plans for a U.S. 
 </ResponseField>
 
 <ResponseField name="price" type="Float">
-  Effective energy price in $/kWh, calculated based on the provided `annualUsageInkWh`. Omitting `annualUsageInkWh` may result in a default usage assumption that does not reflect your customer's actual costs.
+  The **energy-only supply rate** in $/kWh at the requested `annualUsageInkWh`. Identical to `rates[0].advertisedPriceUsdPerKwh`. It leaves out delivery and the provider's fees, so it understates the customer's cost per kWh. Use `rates[0].allInRateUsdPerKwh` for that. Residential `price` works differently: on a residential plan it is the all-in rate.
 </ResponseField>
 
 <ResponseField name="monthlyFee" type="Float">
-  Fixed monthly fee in USD charged in addition to the per-kWh energy charge.
+  Fixed monthly fee in USD. It is already included in `rates[0].avgMonthlyBillUsd` and `rates[0].allInRateUsdPerKwh`. A fee that applies only below a usage threshold is in `belowUsageFeeUsd`.
 </ResponseField>
 
-<ResponseField name="renewablePercentage" type="Int">
-  Percentage of energy sourced from renewable generation, from `0` to `100`.
+<ResponseField name="belowUsageFeeUsd" type="Float">
+  A monthly fee the provider charges only when monthly usage is below `belowUsageThresholdKwh`. `null` when the plan has no such fee. Counted in `rates[0].avgMonthlyBillUsd` only when the requested usage is below the threshold.
+</ResponseField>
+
+<ResponseField name="belowUsageThresholdKwh" type="Float">
+  The monthly usage in kWh below which `belowUsageFeeUsd` applies. `null` when the plan has no such fee.
+</ResponseField>
+
+<ResponseField name="rates" type="[PlanRate!]!">
+  All-in pricing at the requested usage. Business plans return exactly one row. See [Pricing](#pricing).
+</ResponseField>
+
+<ResponseField name="tags" type="[PlanTag!]!">
+  Listing badges. May be an empty array. See [Listing badges](#listing-badges).
+</ResponseField>
+
+<ResponseField name="renewablePercentage" type="Int" deprecated>
+  **Deprecated.** Supplier-reported and unreliable for business plans. Use the `RENEWABLE_100` tag to identify 100% renewable plans. The field still returns a value, so existing queries keep working, but schema explorers hide it by default.
 </ResponseField>
 
 <ResponseField name="supplier" type="Supplier">
@@ -121,6 +235,10 @@ The `businessPlans` query returns available retail electricity plans for a U.S. 
 <ResponseField name="agreementUrl" type="String">
   Direct URL to the provider's contract PDF for this plan. Display or download this document so the customer can review the full terms of service before enrolling.
 </ResponseField>
+
+## Plan details
+
+When a customer opens a plan, call [`businessPlanDetails`](/queries/business-plan-details) with the plan `id` and the same ZIP code, usage, move-in and start date. It itemizes `avgMonthlyBillUsd` into energy, fees and delivery, and adds the contract facts.
 
 <Tip>
   For guidance on when to use `enrollmentUrl` versus `headlessEnrollmentUrl` and how partner stamping works, see [Enrollment Concepts](/concepts/enrollment).

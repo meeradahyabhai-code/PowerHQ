@@ -1,0 +1,186 @@
+---
+title: "businessPlanDetails: Full Detail for One Business Plan"
+sidebarTitle: "businessPlanDetails"
+description: "Get the itemized bill, pricing assumptions, contract facts and fee conditions for a single commercial electricity plan returned by businessPlans."
+---
+
+`businessPlanDetails` returns the full detail for a single business plan: the itemized bill, the pricing assumptions behind it, contract facts such as early termination and renewal, and the plan's fee conditions. It is the companion to [`businessPlans`](/queries/business-plans). Use the list query to show plans, then this query when a customer opens one.
+
+Pass the **same pricing context you used for `businessPlans`**: ZIP code, utility, annual usage, move-in and start date. Plan ids regenerate when prices refresh, and the details are priced on the same basis as the listing. If the plan is unavailable for that context, the query returns a `PLAN_NOT_AVAILABLE` error. Search again with `businessPlans` and use a fresh `id`.
+
+## Parameters
+
+<ParamField query="planId" type="ID" required>
+  The `id` of a plan from a `businessPlans` response.
+</ParamField>
+
+<ParamField query="zipCode" type="String" required>
+  ZIP code for the business service location. Use the same value you passed to `businessPlans`.
+</ParamField>
+
+<ParamField query="utilityId" type="ID">
+  Utility to price against, for a ZIP code served by more than one utility. Use the same value you passed to `businessPlans`.
+</ParamField>
+
+<ParamField query="annualUsageInkWh" type="Float">
+  Annual electricity usage in kWh. Use the same value you passed to `businessPlans`.
+</ParamField>
+
+<ParamField query="isMoveIn" type="Boolean">
+  `true` for new service at the location, `false` (default) for a switch. Use the same value you passed to `businessPlans`.
+</ParamField>
+
+<ParamField query="startDate" type="Date">
+  Requested service start date in `YYYY-MM-DD` format. Use the same value you passed to `businessPlans`.
+</ParamField>
+
+<ParamField query="termSet" type="BusinessPlanTermSet" default="STANDARD">
+  `STANDARD` or `ALL`, matching the `termSet` you passed to `businessPlans`.
+</ParamField>
+
+## Example
+
+```graphql
+{
+  businessPlanDetails(planId: "YOUR_PLAN_ID", zipCode: "75201", annualUsageInkWh: 30000) {
+    assumptions { annualUsageInkWh isMoveIn startDate rateClass loadZone }
+    bill {
+      energyChargeUsd
+      feesUsd
+      totalUsd
+      deliveryCharge { label amountUsd rateUsdPerKwh fixedFeeUsd description }
+    }
+    fees { monthlyFeeUsd belowUsageFeeUsd belowUsageThresholdKwh description }
+    facts {
+      rateType { label description }
+      renewal { label description }
+      billing { billedBy description }
+      earlyTermination { moveOrClose otherCases }
+    }
+  }
+}
+```
+
+```json
+{
+  "data": {
+    "businessPlanDetails": {
+      "assumptions": {
+        "annualUsageInkWh": 30000.0,
+        "isMoveIn": false,
+        "startDate": "2026-12-08",
+        "rateClass": "LL",
+        "loadZone": "North"
+      },
+      "bill": {
+        "energyChargeUsd": 142.61,
+        "feesUsd": 0.0,
+        "totalUsd": 277.47,
+        "deliveryCharge": {
+          "label": "Oncor - TDU Delivery Charges",
+          "amountUsd": 134.86,
+          "rateUsdPerKwh": 0.051227,
+          "fixedFeeUsd": 6.79,
+          "description": "This is an estimate - your actual Oncor Delivery Charges may vary. These charges are regulated by the TX Public Utility Commission."
+        }
+      },
+      "fees": {
+        "monthlyFeeUsd": 0.0,
+        "belowUsageFeeUsd": 7.95,
+        "belowUsageThresholdKwh": 500.0,
+        "description": "Chariot Energy charges a fixed monthly service fee of $7.95 per ESID only if monthly usage is LESS THAN 500kWh."
+      },
+      "facts": {
+        "rateType": {
+          "label": "Plan Type: Fixed Price",
+          "description": "You will pay the fixed rate noted (5.70 cents) for the length of Your Initial Term. This language is very clear in the agreement and does not include exceptions that other suppliers may have. As a result, we consider it to pass our standard."
+        },
+        "renewal": {
+          "label": "Renewal: 30-60 day notice",
+          "description": "We will contact you with a reminder before your plan ends. If you don't take any action, one of two things will happen when the plan ends. Either the contract will continue on a month-to-month basis or it will be renewed for a second term at a default rate set by the supplier. This meets our standard. Check the Chariot Energy agreement (see link above) for the specific details. Note: Don't worry, your power will not be turned off at the end of your plan. Oncor has strict rules that ensure power is not turned off, except under extreme circumstances."
+        },
+        "billing": {
+          "billedBy": "Chariot Energy",
+          "description": "You will receive a single bill from Chariot Energy. Charges from Oncor will be included on the bill from Chariot Energy. This meets our standard."
+        },
+        "earlyTermination": {
+          "moveOrClose": "No Early Termination Fee if you move or close.\nYou will not pay an early termination fee If you’re a small business (peak demand under 50 kW) and you permanently leave this address before your plan ends—because you sold the location, closed it, or moved out—as long as you tell the supplier and send proof (e.g., closing docs, lease termination, etc..).\nWhat qualifies: selling the site, shutting it down, or relocating (you stop taking power at the old address).\nWhat doesn’t: switching suppliers at the same address, remodeling, or just not liking your rate. See your contract for full terms and conditions.",
+          "otherCases": "A Commercial Customer’s Early Termination Fee shall be equal to: (i) all quantities of electricity in kWh that would have been delivered to Customer for the remainder of the Term but for the event of Default or termination, determined by Chariot Energy in its sole, exclusive, and unfettered discretion; multiplied by (ii) Customer’s Fixed Rate(s). (Summary: Full remaining value of contract). See your contract for full terms and conditions."
+        }
+      }
+    }
+  }
+}
+```
+
+At 2,500 kWh a month this plan is above the 500 kWh threshold, so `feesUsd` is `0.0` and the $7.95 fee is left out of `totalUsd`.
+
+## What to rely on
+
+- **`bill.totalUsd` equals the listing's `rates[0].avgMonthlyBillUsd`** for the same pricing context. The details query itemizes that figure into energy, fees and delivery.
+- **The listing fields come back too.** `id`, `supplier`, `term`, `price`, `monthlyFee`, `rates`, `tags`, `agreementUrl`, `enrollmentUrl` and `headlessEnrollmentUrl` match the listing for the same context, so you can render the whole detail view from this one response.
+- **`tags` include `OUR_RECOMMENDATION`**, with its `label` and `reasons`, when the plan carries it in the listing.
+- **`earlyTermination` is Texas-only.** Outside Texas both fields are `null`. `assumptions.loadZone` is also Texas-only and `null` elsewhere.
+- **The query checks the plan against the utility, state, start month and usage you pass.** A mismatch returns `PLAN_NOT_AVAILABLE` with its own `reason`. It prices whatever `isMoveIn` and ZIP code you send within the plan's utility without checking them against the search, so a successful call does not confirm them. Pass the values you searched with.
+- **`facts.monthlyFee` describes the fixed monthly fee only.** For a Chariot Energy plan at 250 kWh a month, `facts.monthlyFee.label` reads `Monthly Fee: $0` while `bill.feesUsd` is `7.95`. Show `bill.feesUsd` next to the bill.
+- **`price` is rounded to four decimal places.** `price` × usage can differ from `bill.energyChargeUsd` by up to 5 cents per 1,000 kWh, which is $0.37 at 7,500 kWh a month. Use `bill.energyChargeUsd` in the breakdown.
+
+## Response fields
+
+<ResponseField name="bill" type="BusinessPlanBill">
+  The estimated monthly bill at the requested usage, itemized.
+
+  <Expandable title="bill fields">
+    <ResponseField name="energyChargeUsd" type="Float!">
+      Supply charge at the requested usage.
+    </ResponseField>
+    <ResponseField name="deliveryCharge" type="DeliveryCharge!">
+      Estimated delivery: `label`, `description`, `amountUsd`, `rateUsdPerKwh`, `fixedFeeUsd`. In Texas, the utility's TDU charges for the location. Outside Texas, a standard estimate of 4.5¢/kWh.
+    </ResponseField>
+    <ResponseField name="feesUsd" type="Float!">
+      Provider fees that apply at the requested usage.
+    </ResponseField>
+    <ResponseField name="totalUsd" type="Float!">
+      The total. Equals the listing's `rates[0].avgMonthlyBillUsd` for the same context.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="assumptions" type="BusinessPlanPricingAssumptions!">
+  The basis the bill was priced on: `annualUsageInkWh`, `isMoveIn`, `startDate`, `rateClass` and `loadZone`. `loadZone` is Texas-only.
+</ResponseField>
+
+<ResponseField name="fees" type="BusinessPlanFees!">
+  The plan's fee conditions: `monthlyFeeUsd`, plus `belowUsageFeeUsd` and the `belowUsageThresholdKwh` that triggers it, and the provider's `description`. The below-usage fee applies when monthly usage is under the threshold.
+</ResponseField>
+
+<ResponseField name="facts" type="BusinessPlanFacts">
+  Contract facts. `rateType`, `monthlyFee`, `renewal` and `startDate` are each a `{ label, description }` pair. `billing` is `{ billedBy, description }`: who sends the bill and whether utility charges are on it. `earlyTermination` is `{ moveOrClose, otherCases }` and is Texas-only.
+</ResponseField>
+
+<ResponseField name="powerHqAssessment" type="PowerHqAssessment">
+  PowerHQ's own assessment of the contract terms, as five booleans: `rateTypeMeetsStandard`, `monthlyFeeMeetsStandard`, `renewalMeetsStandard`, `startDateMeetsStandard` and `billingMeetsStandard`. Optional to display.
+</ResponseField>
+
+<ResponseField name="id, supplier, term, price, monthlyFee, rates, tags, agreementUrl, enrollmentUrl, headlessEnrollmentUrl">
+  The same fields and meanings as on [`businessPlans`](/queries/business-plans#response-fields).
+</ResponseField>
+
+## Errors
+
+When the plan is unavailable for the context you passed, the response carries an error with `extensions.code` of `PLAN_NOT_AVAILABLE` and a `reason` saying which check failed.
+
+```json
+{ "extensions": { "code": "PLAN_NOT_AVAILABLE", "reason": "EXPIRED" } }
+```
+
+| `reason` | Meaning |
+| --- | --- |
+| `NOT_FOUND` | No plan has this id. |
+| `EXPIRED` | The id was valid, and prices have refreshed since. |
+| `OUTSIDE_USAGE_BAND` | The plan is unavailable at the usage supplied. |
+| `OTHER_START_MONTH` | The plan is unavailable for that start month. |
+| `OTHER_STATE` | The plan belongs to a different state than the ZIP code supplied. |
+| `OTHER_UTILITY` | The plan belongs to a different utility at that ZIP code. |
+
+For every reason, the recovery is the same: call `businessPlans` again with the customer's context and use a fresh `id`. `reason` is a plain string, so treat an unknown value the same way.

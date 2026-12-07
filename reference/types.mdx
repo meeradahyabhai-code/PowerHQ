@@ -154,7 +154,7 @@ type ResidentialPlan {
 
 ### BusinessPlan
 
-A commercial electricity plan returned by the `businessPlans` query. Business plans have a simpler structure than residential plans — detailed rate breakdowns are not included.
+A commercial electricity plan returned by the `businessPlans` query. Business plans have a simpler structure than residential plans and carry no fee breakdown. The all-in price is in `rates`. See [`businessPlans`](/queries/business-plans#pricing).
 
 ```graphql
 type BusinessPlan {
@@ -162,7 +162,11 @@ type BusinessPlan {
   term: Int!
   price: Float!
   monthlyFee: Float!
-  renewablePercentage: Int!
+  belowUsageFeeUsd: Float
+  belowUsageThresholdKwh: Float
+  rates: [PlanRate!]!
+  tags: [PlanTag!]!
+  renewablePercentage: Int! @deprecated(reason: "Supplier-reported and unreliable for business plans. Use the RENEWABLE_100 tag to identify 100% renewable plans.")
   supplier: Supplier!
   agreementUrl: String!
   enrollmentUrl: String!
@@ -179,15 +183,31 @@ type BusinessPlan {
 </ResponseField>
 
 <ResponseField name="price" type="Float!" required>
-  Rate in $/kWh based on the requested `annualUsageInkWh`.
+  The energy-only supply rate in $/kWh at the requested `annualUsageInkWh`. Identical to `rates[0].advertisedPriceUsdPerKwh`. It leaves out delivery and the provider's fees. Use `rates[0].allInRateUsdPerKwh` for the customer's cost per kWh and `rates[0].avgMonthlyBillUsd` for their bill. On a residential plan, `price` is the all-in rate.
 </ResponseField>
 
 <ResponseField name="monthlyFee" type="Float!" required>
-  Fixed monthly customer charge in USD, separate from the energy rate.
+  Fixed monthly fee in USD. Already included in `rates[0].avgMonthlyBillUsd`, so do not add it again.
 </ResponseField>
 
-<ResponseField name="renewablePercentage" type="Int!" required>
-  Percentage of supply from renewable sources (0–100).
+<ResponseField name="belowUsageFeeUsd" type="Float">
+  A monthly fee the provider charges only when monthly usage is below `belowUsageThresholdKwh`. `null` when the plan has no such fee. Counted in `rates[0].avgMonthlyBillUsd` only when the requested usage is below the threshold.
+</ResponseField>
+
+<ResponseField name="belowUsageThresholdKwh" type="Float">
+  The monthly usage in kWh below which `belowUsageFeeUsd` applies. `null` when the plan has no such fee.
+</ResponseField>
+
+<ResponseField name="rates" type="[PlanRate!]!" required>
+  All-in pricing at the requested usage. Business plans return exactly one row. See [`PlanRate`](#planrate).
+</ResponseField>
+
+<ResponseField name="tags" type="[PlanTag!]!" required>
+  Listing badges such as `PREAPPROVED`, `BILL_COPY_REQUIRED` and `OUR_RECOMMENDATION`. May be an empty array. See [`businessPlans`](/queries/business-plans#listing-badges) for every business key.
+</ResponseField>
+
+<ResponseField name="renewablePercentage" type="Int!" deprecated>
+  **Deprecated.** Supplier-reported and unreliable for business plans. Use the `RENEWABLE_100` tag to identify 100% renewable plans.
 </ResponseField>
 
 <ResponseField name="supplier" type="Supplier!" required>
@@ -224,7 +244,7 @@ type PlanRate {
 ```
 
 <ResponseField name="usageKwh" type="Int!" required>
-  Monthly usage level (kWh) this rate row applies to (e.g., `500`, `1000`, `2000`).
+  Monthly usage level (kWh) this rate row applies to. Residential plans return rows at `500`, `1000` and `2000`. Business plans return one row at the requested `annualUsageInkWh` ÷ 12.
 </ResponseField>
 
 <ResponseField name="advertisedPriceUsdPerKwh" type="Float!" required>
@@ -415,8 +435,9 @@ type PlanTag {
 ```
 
 <ResponseField name="key" type="String!" required>
-  Machine-readable tag identifier in upper snake case. Keys observed on production include
-  `SATISFACTION_GUARANTEE`, `AUTO_PAY` and `RATE_DISCOUNT`.
+  Machine-readable tag identifier in upper snake case. Residential keys observed on production include
+  `SATISFACTION_GUARANTEE`, `AUTO_PAY` and `RATE_DISCOUNT`. Business keys are listed on
+  [`businessPlans`](/queries/business-plans#listing-badges).
 </ResponseField>
 
 <ResponseField name="value" type="String">
@@ -427,13 +448,14 @@ type PlanTag {
 </ResponseField>
 
 <ResponseField name="label" type="String">
-  Short display label for the tag. Nullable, and `null` across production plans today — do not build a
-  UI that depends on it. Use `value`, or map `key` to your own copy.
+  Short display label for the tag. Populated only on the business `OUR_RECOMMENDATION` tag, for example
+  `Best Plan Overall`. `null` on every other tag, residential and business. Use `value`, or map `key` to
+  your own copy.
 </ResponseField>
 
 <ResponseField name="reasons" type="[String!]">
-  List of explanatory strings describing why this tag was applied to the plan. Nullable, and `null`
-  across production plans today.
+  List of explanatory strings describing why this tag was applied to the plan. Populated only on the
+  business `OUR_RECOMMENDATION` tag. `null` on every other tag.
 </ResponseField>
 
 ---

@@ -4,7 +4,7 @@ sidebarTitle: "Pricing"
 description: "Learn how advertisedPriceUsdPerKwh and allInRateUsdPerKwh differ across Texas and deregulated markets, and which fields to use when building your UI."
 ---
 
-Each plan's `rates[]` array returns pricing data at three standard usage tiers — 500, 1,000, and 2,000 kWh per month. At each tier you receive two per-kWh rate fields (`advertisedPriceUsdPerKwh` and `allInRateUsdPerKwh`) plus an estimated monthly bill (`avgMonthlyBillUsd`). What those rates include depends on the market the plan is sold in.
+Each residential plan's `rates[]` array returns pricing data at three standard usage tiers — 500, 1,000, and 2,000 kWh per month. At each tier you receive two per-kWh rate fields (`advertisedPriceUsdPerKwh` and `allInRateUsdPerKwh`) plus an estimated monthly bill (`avgMonthlyBillUsd`). What those rates include depends on the market the plan is sold in. Business plans work differently; see [Business plans](#business-plans).
 
 ## Texas markets
 
@@ -45,6 +45,20 @@ Use `allInRateUsdPerKwh` (and the seasonalized top-level `price` field) whenever
 <Note>
 `advertisedPriceUsdPerKwh` and `allInRateUsdPerKwh` are equal only on plans that have no fixed monthly fees and no bill credits. On any plan with those adjustments the two values will differ.
 </Note>
+
+## Business plans
+
+A business plan returns one `rates` row, priced at the `annualUsageInkWh` you requested ÷ 12.
+
+- `avgMonthlyBillUsd` is the all-in estimated monthly bill: energy × usage, plus the provider's fees, plus estimated delivery.
+- `allInRateUsdPerKwh` is that bill ÷ `usageKwh`. Business rates are not seasonalized.
+- `advertisedPriceUsdPerKwh` and the top-level `price` are the supply rate only.
+
+Delivery is included in every state. In Texas it is the utility's published TDU rates for the location. Outside Texas it is a standard estimate of 4.5¢/kWh, so the business all-in figures include delivery where the residential ones leave it out.
+
+<Warning>
+  On a business plan, `price` is the supply rate only, and `price` × usage understates the bill by roughly half in Texas. Show `rates[0].avgMonthlyBillUsd` for the bill. Full detail is on [`businessPlans`](/queries/business-plans#pricing).
+</Warning>
 
 ## Fee breakdown
 

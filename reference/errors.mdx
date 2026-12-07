@@ -32,14 +32,17 @@ Each API key can make 100,000 requests per month. Requests over the limit return
 
 ## GraphQL errors
 
-Query and validation errors do **not** cause an HTTP error status. Instead, the API returns HTTP 200 with an `errors` array at the top level of the response body. The `data` field will be `null` or partially populated depending on which field failed.
+Query and validation errors do **not** cause an HTTP error status. Instead, the API returns HTTP 200 with an `errors` array at the top level of the response body. In `data`, the field that failed comes back `null`.
 
 ```json
 {
+  "data": { "businessPlans": null },
   "errors": [
-    { "message": "Invalid zipcode 1234" }
-  ],
-  "data": null
+    {
+      "message": "Exception while fetching data (/businessPlans) : Invalid zipcode 1234",
+      "path": ["businessPlans"]
+    }
+  ]
 }
 ```
 
@@ -55,7 +58,9 @@ The table below lists the specific error messages the API returns for known inpu
 
 | Message | Cause |
 |---------|-------|
-| `"Invalid zipcode XXXXX"` | The ZIP code you provided is malformed, does not exist, or falls outside a supported deregulated electricity market. |
+| `"Invalid zipcode XXXXX"` | The ZIP code you provided is malformed. |
+| `"Invalid zipCode XXXXX: not a known US ZIP code"` | `businessPlans` was called with a well-formed ZIP code that does not exist. `extensions.code` is `INVALID_INPUT` and `extensions.field` is `zipCode`. |
+| `"Plan ... is not available for this pricing context (REASON). Search plans again."` | `businessPlanDetails` could not price the plan for the context you passed. `extensions.code` is `PLAN_NOT_AVAILABLE`. See [businessPlanDetails errors](/queries/business-plan-details#errors). |
 | `"No street address or account number specified for utility accounts search"` | You called `utilityAccounts` without providing at least one of the required search inputs: `street` or `accountNumber`. |
 | `"startDate is before the minimum start date"` (or similar) | You called `businessPlans` with a `startDate` argument earlier than the minimum date allowed for that ZIP code. Use the `nextStartDate` query to retrieve the correct minimum before passing a date. |
 
@@ -100,10 +105,18 @@ Follow these practices to build a resilient integration with the PowerHQ API.
 
 ```json
 {
-  "errors": [{ "message": "Invalid zipcode 99999" }],
-  "data": null
+  "data": { "businessPlans": null },
+  "errors": [
+    {
+      "message": "Exception while fetching data (/businessPlans) : Invalid zipCode 99999: not a known US ZIP code",
+      "path": ["businessPlans"],
+      "extensions": { "code": "INVALID_INPUT", "field": "zipCode" }
+    }
+  ]
 }
 ```
+
+**Branch on `extensions.code` where it is present.** Message text can change and carries a server prefix. Where an error has `extensions.code`, such as `INVALID_INPUT` or `PLAN_NOT_AVAILABLE`, use it to decide what to do.
 
 **Log the full error message for debugging.** The `message` string in each error object contains the most actionable diagnostic detail available. Write it to your server logs so you can diagnose issues without needing to reproduce them interactively.
 
