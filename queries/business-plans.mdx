@@ -4,7 +4,7 @@ sidebarTitle: "businessPlans"
 description: "Query commercial electricity plans for a U.S. business location by ZIP code, with an all-in estimated monthly bill, listing badges, and partner-stamped enrollment URLs."
 ---
 
-The `businessPlans` query returns available retail electricity plans for a U.S. commercial service location identified by ZIP code. Provide your customer's annual usage to receive accurate usage-based pricing, indicate whether the request is for new service or a switch, and optionally pass a desired start date. Each plan in the response includes the provider, contract term, the supply rate, the monthly fee, an all-in estimated monthly bill in `rates`, listing badges in `tags`, and ready-to-use enrollment URLs stamped with your partner code. Query once per utility, and handle the ZIP code to utility mapping within your system.
+The `businessPlans` query returns available retail electricity plans for a U.S. commercial service location identified by ZIP code. Provide your customer's annual usage to receive accurate usage-based pricing, indicate whether the request is for new service or a switch, and optionally pass a desired start date. Each plan in the response includes the provider, contract term, the supply rate, the monthly fee, an all-in estimated monthly bill in `rates`, listing badges in `tags`, and ready-to-use enrollment URLs stamped with your partner code.
 
 <Warning>
   **Showing a business bill?** Use `rates[0].avgMonthlyBillUsd`. The top-level `price` is the supply rate only. It leaves out delivery, which is roughly half of a Texas business bill, so `price` × usage understates what the customer pays. `avgMonthlyBillUsd` already includes the provider's fees, so do not add `monthlyFee` to it.
@@ -21,7 +21,7 @@ The `businessPlans` query returns available retail electricity plans for a U.S. 
 </ParamField>
 
 <ParamField query="isMoveIn" type="Boolean">
-  Set to `true` when the customer is establishing new service at a location (move-in). Defaults to `false`, which represents a switch from an existing retail electricity provider. Passing the correct value ensures the returned enrollment URLs route the customer through the right onboarding flow. It also changes which plans come back: in Dallas (ZIP `75201`) at 30,000 kWh a year, a switch returns 47 plans and a move-in returns 22.
+  Set to `true` when the customer is establishing new service at a location (move-in). Defaults to `false`, which represents a switch from an existing retail electricity provider. Passing the correct value ensures the returned enrollment URLs route the customer through the right onboarding flow. It also changes which plans come back: on 7 December 2026, in Dallas (ZIP `75201`) at 30,000 kWh a year, a switch returned 47 plans and a move-in returned 22.
 </ParamField>
 
 <ParamField query="startDate" type="Date">
@@ -37,7 +37,7 @@ The `businessPlans` query returns available retail electricity plans for a U.S. 
 </ParamField>
 
 <ParamField query="termSet" type="BusinessPlanTermSet" default="STANDARD">
-  Which contract lengths to return. `STANDARD` returns plans at common term lengths from 3 to 60 months. `ALL` adds every term length a provider offers, such as each month from 1 to 60. See [Contract lengths](#contract-lengths).
+  Which contract lengths to return. `STANDARD` returns plans at common term lengths from 3 to 60 months. `ALL` adds every term length a provider offers: each month from 1 to 60, plus 72 and 84. See [Contract lengths](#contract-lengths).
 </ParamField>
 
 ## Example
@@ -116,7 +116,7 @@ Use `avgMonthlyBillUsd` to display a bill, and `allInRateUsdPerKwh` to display a
 
 **Delivery.** In Texas, delivery is the utility's published TDU rates for the location. Outside Texas, it is a standard estimate of 4.5¢/kWh. Residential plans handle this differently: outside Texas, the residential all-in rate and bill leave delivery out. See [Pricing](/concepts/pricing).
 
-**Fees.** `avgMonthlyBillUsd` and `allInRateUsdPerKwh` already include the provider's fees, so do not add `monthlyFee` on top. A fee that applies only at low usage comes back in `belowUsageFeeUsd`, with its trigger in `belowUsageThresholdKwh`, and counts in the bill only when the requested usage triggers it. For example, Chariot Energy returns `belowUsageFeeUsd: 7.95` and `belowUsageThresholdKwh: 500`. At 3,000 kWh a year (250 kWh a month) the $7.95 is in `avgMonthlyBillUsd`. At 30,000 kWh a year it is not.
+**Fees.** `avgMonthlyBillUsd` and `allInRateUsdPerKwh` already include the provider's fees, so do not add `monthlyFee` on top. A fee that applies only at low usage comes back in `belowUsageFeeUsd`, with its trigger in `belowUsageThresholdKwh`, and counts in the bill only when the requested usage triggers it. A plan returning `belowUsageFeeUsd: 10.00` and `belowUsageThresholdKwh: 500` adds \$10.00 a month to `avgMonthlyBillUsd` at 3,000 kWh a year (250 kWh a month), and nothing at 30,000 kWh a year (2,500 kWh a month). Most plans return `null` for both fields, so null-check before rendering a fee line.
 
 **No EFL.** Business plans have no Electricity Facts Label, so `advertisedPriceUsdPerKwh` is the provider's supply rate at the requested usage, with no EFL behind it.
 
@@ -128,7 +128,7 @@ Each tag is a [`PlanTag`](/reference/types#plantag): `{ key, value, label, reaso
 | --- | --- |
 | `PREAPPROVED` | The plan is pre-approved for credit. No credit check is needed to enroll. |
 | `BILL_COPY_REQUIRED` | The customer must submit a recent copy of their energy bill from their current provider to enroll. |
-| `RENEWABLE_100` | 100% renewable. The only reliable renewable signal for business plans. No business plan carries it today. |
+| `RENEWABLE_100` | The plan is 100% renewable. This is the only reliable renewable signal on a business plan. See the note on `renewablePercentage` under [Response fields](#response-fields). |
 | `SWEET_SPOT_SHORT_TERM` | This provider's cheapest term under 12 months. Only some providers carry it. |
 | `SWEET_SPOT_LONG_TERM` | This provider's cheapest term at 12 months or longer. Only some providers carry it. |
 | `OUR_RECOMMENDATION` | A plan PowerHQ recommends, with a `label` and `reasons`. |
