@@ -115,6 +115,8 @@ unquoted `priceType: FLAT` is rejected as a validation error.
 Any other string is accepted without error and falls through to the default seasonalized behavior, so
 a typo will not be reported back to you.
 
+**Checkout follows the `priceType` of your request.** With `priceType: "FLAT"`, every plan's `enrollmentUrl` and `headlessEnrollmentUrl` carry `is_flat=true`, and checkout shows the flat rate and average bill. Without it, checkout shows the seasonalized Real Rate. Send the customer to the URL from the same response you display prices from, so the rate on your page is the rate at checkout. The two differ most on bill-credit plans: on 9 December 2026, one Dallas bill-credit plan at 1,250 kWh a month priced at 9.7¢ flat and 13.9¢ seasonalized.
+
 ## PlanRate type
 
 ```graphql
